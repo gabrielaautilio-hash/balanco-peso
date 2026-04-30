@@ -1,0 +1,794 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Balanço — Controle de Peso</title>
+<link href="https://fonts.googleapis.com/css2?family=Lora:ital,wght@0,400;0,600;1,400&family=Inter:wght@300;400;500;600&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg:         #f4f6f0;
+    --surface:    #ffffff;
+    --card:       #ffffff;
+    --border:     #dde4d4;
+    --border2:    #eef1e8;
+    --accent:     #5a8a3c;
+    --accent-lt:  #6ea048;
+    --accent-bg:  #eaf3e2;
+    --accent2:    #c8e0b0;
+    --muted:      #8a9880;
+    --text:       #2d3628;
+    --text2:      #6b7a62;
+    --morning:    #b87030;
+    --morning-lt: #dba060;
+    --morning-bg: #fdf3e3;
+    --evening:    #3a72b0;
+    --evening-lt: #80aad8;
+    --evening-bg: #e8f0fa;
+    --danger:     #c04838;
+    --danger-bg:  #fdecea;
+    --radius:     14px;
+    --shadow:     0 1px 3px rgba(50,70,35,0.06), 0 4px 14px rgba(50,70,35,0.07);
+    --chart-avg:  #3a6625;
+    --chart-m:    #b8d898;
+    --chart-e:    #90c478;
+    --chart-area: 58,102,37;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { background: var(--bg); color: var(--text); font-family: 'Inter', sans-serif; min-height: 100vh; line-height: 1.6; }
+
+  /* ── SYNC INDICATOR ── */
+  .sync-dot {
+    display: inline-block; width: 7px; height: 7px; border-radius: 50%;
+    background: var(--muted); margin-left: 6px; vertical-align: middle;
+    transition: background 0.3s;
+  }
+  .sync-dot.synced  { background: var(--accent); }
+  .sync-dot.syncing { background: var(--morning); animation: pulse 0.8s infinite; }
+  .sync-dot.error   { background: var(--danger); }
+  @keyframes pulse { 0%,100%{opacity:1} 50%{opacity:0.4} }
+
+  /* ── HEADER ── */
+  header { background: var(--surface); border-bottom: 1px solid var(--border); padding: 1.4rem 2rem; }
+  .header-inner { max-width: 920px; margin: 0 auto; display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 0.75rem; }
+  header h1 { font-family: 'Lora', serif; font-size: clamp(1.4rem,4vw,2.1rem); font-weight: 600; letter-spacing: -0.02em; line-height: 1; }
+  header h1 em { font-style: italic; color: var(--accent); }
+  header p { color: var(--muted); font-size: 0.68rem; letter-spacing: 0.07em; text-transform: uppercase; margin-top: 0.2rem; display: flex; align-items: center; }
+
+  /* ── USER TABS ── */
+  .user-tabs { display: flex; gap: 0.5rem; align-items: center; flex-wrap: wrap; }
+  .user-tab {
+    background: var(--bg); border: 1.5px solid var(--border);
+    border-radius: 999px; font-family: 'Inter', sans-serif;
+    font-size: 0.72rem; font-weight: 600; letter-spacing: 0.04em;
+    padding: 0.3rem 1rem; cursor: pointer; color: var(--text2);
+    transition: all 0.18s; white-space: nowrap; display: flex; align-items: center; gap: 6px;
+  }
+  .user-tab.active { background: var(--accent); border-color: var(--accent); color: #fff; box-shadow: 0 2px 8px rgba(90,138,60,0.25); }
+  .user-tab:hover:not(.active) { border-color: var(--accent); color: var(--accent); }
+  .user-name-input {
+    background: none; border: none; outline: none; font-family: 'Inter', sans-serif;
+    font-size: 0.72rem; font-weight: 600; color: inherit; width: 80px; cursor: text; padding: 0;
+  }
+  .user-tab.active .user-name-input { color: #fff; }
+  .user-tab:not(.active) .user-name-input { color: var(--text2); }
+
+  /* user-b overrides */
+  body.user-b {
+    --accent:      #2d6b2d;
+    --accent-lt:   #3a843a;
+    --accent-bg:   #e0f0e0;
+    --accent2:     #a0c8a0;
+    --chart-avg:   #1e4d1e;
+    --chart-m:     #7ab87a;
+    --chart-e:     #4d9e4d;
+    --chart-area:  30,77,30;
+  }
+  body.user-b .stat-box::after { background: linear-gradient(90deg,#a0c8a0,#e0f0e0); }
+
+  /* ── MAIN ── */
+  main { max-width: 920px; margin: 0 auto; padding: 1.75rem 1.5rem 5rem; display: grid; gap: 1.25rem; }
+
+  /* ── CARD ── */
+  .card { background: var(--card); border: 1px solid var(--border); border-radius: var(--radius); padding: 1.4rem 1.7rem; box-shadow: var(--shadow); }
+  .card-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 1.15rem; gap: 0.5rem; flex-wrap: wrap; }
+  .card-label { font-size: 0.6rem; font-weight: 600; letter-spacing: 0.14em; text-transform: uppercase; color: var(--muted); }
+
+  /* ── TOGGLE ── */
+  .toggle-group { display: flex; gap: 2px; background: var(--bg); border: 1px solid var(--border); border-radius: 8px; padding: 2px; }
+  .toggle-btn {
+    background: none; border: none; border-radius: 6px;
+    font-family: 'Inter', sans-serif; font-size: 0.67rem; font-weight: 600;
+    letter-spacing: 0.05em; text-transform: uppercase; padding: 0.3rem 0.75rem;
+    cursor: pointer; color: var(--muted); transition: all 0.15s;
+  }
+  .toggle-btn.active { background: var(--surface); color: var(--accent); box-shadow: 0 1px 3px rgba(0,0,0,0.1); }
+
+  /* ── INPUT ── */
+  .input-grid { display: grid; grid-template-columns: 1.1fr 1fr 1fr auto; gap: 0.8rem; align-items: end; }
+  @media (max-width: 640px) { .input-grid { grid-template-columns: 1fr 1fr; } .btn-add { grid-column: 1/-1; } }
+  @media (max-width: 360px) { .input-grid { grid-template-columns: 1fr; } }
+
+  .field { display: flex; flex-direction: column; gap: 0.35rem; }
+  .field label { font-size: 0.66rem; font-weight: 600; letter-spacing: 0.05em; text-transform: uppercase; color: var(--text2); display: flex; align-items: center; gap: 5px; }
+  .dot { display: inline-block; width: 6px; height: 6px; border-radius: 50%; flex-shrink: 0; }
+  .dot.morning { background: var(--morning); }
+  .dot.evening { background: var(--evening); }
+
+  .field input[type="number"],
+  .field input[type="date"] {
+    background: var(--bg); border: 1.5px solid var(--border); border-radius: 9px;
+    color: var(--text); font-family: 'Inter', sans-serif; font-size: 0.92rem;
+    padding: 0.6rem 0.82rem; width: 100%; outline: none;
+    transition: border-color 0.18s, box-shadow 0.18s; -moz-appearance: textfield;
+  }
+  .field input::-webkit-outer-spin-button, .field input::-webkit-inner-spin-button { -webkit-appearance: none; }
+  .field input:focus { border-color: var(--accent); box-shadow: 0 0 0 3px rgba(90,138,60,0.13); background: #fff; }
+
+  .btn-add {
+    background: var(--accent); color: #fff; border: none; border-radius: 9px;
+    font-family: 'Inter', sans-serif; font-size: 0.76rem; font-weight: 600;
+    letter-spacing: 0.06em; text-transform: uppercase; padding: 0.64rem 1.25rem;
+    cursor: pointer; white-space: nowrap;
+    transition: background 0.18s, box-shadow 0.18s, transform 0.1s;
+    box-shadow: 0 2px 8px rgba(90,138,60,0.25);
+  }
+  .btn-add:hover { background: var(--accent-lt); }
+  .btn-add:active { transform: scale(0.97); }
+  .btn-add:disabled { opacity: 0.6; cursor: not-allowed; transform: none; }
+
+  .period-selector { display: flex; gap: 0.5rem; }
+  .period-opt { display: none; }
+  .period-label {
+    display: flex; align-items: center; gap: 5px; cursor: pointer;
+    background: var(--bg); border: 1.5px solid var(--border); border-radius: 8px;
+    padding: 0.55rem 0.85rem; font-size: 0.72rem; font-weight: 600; color: var(--text2);
+    transition: all 0.15s; flex: 1; justify-content: center; white-space: nowrap;
+  }
+  .period-opt:checked + .period-label { border-color: var(--accent); background: var(--accent-bg); color: var(--accent); }
+
+  /* ── STATS ── */
+  .stats-row { display: grid; grid-template-columns: repeat(3,1fr); gap: 1.1rem; }
+  @media (max-width: 540px) { .stats-row { grid-template-columns: 1fr; } }
+
+  .stat-box {
+    background: var(--card); border: 1px solid var(--border); border-radius: var(--radius);
+    padding: 1.1rem 1.3rem 1rem; box-shadow: var(--shadow); position: relative; overflow: hidden;
+  }
+  .stat-box::after { content:''; position:absolute; top:0; left:0; right:0; height:3px; background: linear-gradient(90deg,var(--accent2),var(--accent-bg)); }
+  .stat-title { font-size: 0.59rem; font-weight: 600; letter-spacing: 0.12em; text-transform: uppercase; color: var(--muted); margin-bottom: 0.5rem; }
+  .stat-value { font-family: 'DM Mono', monospace; font-size: 1.9rem; font-weight: 500; line-height: 1; color: var(--text); }
+  .stat-unit { font-family: 'Inter', sans-serif; font-size: 0.73rem; font-weight: 400; color: var(--muted); }
+  .stat-delta { margin-top: 0.4rem; font-size: 0.66rem; font-weight: 500; }
+  .delta-up   { color: var(--danger); }
+  .delta-down { color: var(--accent); }
+  .delta-none { color: var(--muted); }
+
+  /* ── WEEK ── */
+  .week-grid { display: grid; grid-template-columns: repeat(7,1fr); gap: 0.5rem; }
+  @media (max-width: 560px) { .week-grid { grid-template-columns: repeat(4,1fr); } }
+
+  .week-day {
+    background: var(--bg); border: 1.5px solid var(--border2); border-radius: 10px;
+    padding: 0.65rem 0.3rem 0.55rem; text-align: center; transition: border-color 0.15s, background 0.15s;
+  }
+  .week-day.today { border-color: var(--accent); background: var(--accent-bg); }
+  .wd-name { font-size: 0.52rem; font-weight: 600; letter-spacing: 0.1em; text-transform: uppercase; color: var(--muted); margin-bottom: 0.28rem; }
+  .wd-avg { font-family: 'DM Mono', monospace; font-size: 0.95rem; font-weight: 500; color: var(--text); line-height: 1.2; }
+  .wd-avg.empty { color: var(--border); font-family: 'Inter', sans-serif; }
+  .wd-sub { font-size: 0.48rem; color: var(--muted); margin-top: 1px; }
+  .wd-indiv { display: flex; flex-direction: column; align-items: center; gap: 2px; margin-top: 5px; border-top: 1px solid var(--border2); padding-top: 4px; }
+  .wd-m { font-family: 'DM Mono', monospace; font-size: 0.6rem; color: var(--morning-lt); font-weight: 400; }
+  .wd-e { font-family: 'DM Mono', monospace; font-size: 0.6rem; color: var(--evening-lt); font-weight: 400; }
+
+  /* ── CHART ── */
+  .chart-wrap { width: 100%; overflow-x: auto; }
+  canvas { display: block; width: 100% !important; }
+
+  /* ── TABLE ── */
+  .history-scroll { max-height: 340px; overflow-y: auto; }
+  .history-scroll::-webkit-scrollbar { width: 4px; }
+  .history-scroll::-webkit-scrollbar-track { background: transparent; }
+  .history-scroll::-webkit-scrollbar-thumb { background: var(--border); border-radius: 2px; }
+
+  table { width: 100%; border-collapse: collapse; font-size: 0.81rem; }
+  thead th { text-align: left; font-size: 0.59rem; font-weight: 600; letter-spacing: 0.1em; text-transform: uppercase; color: var(--muted); padding: 0 0.7rem 0.65rem; border-bottom: 1.5px solid var(--border); }
+  thead th.th-num { text-align: right; }
+  tbody tr { border-bottom: 1px solid var(--border2); transition: background 0.12s; }
+  tbody tr:last-child { border-bottom: none; }
+  tbody tr:hover { background: var(--accent-bg); }
+  tbody td { padding: 0.65rem 0.7rem; color: var(--text2); vertical-align: middle; }
+  tbody td:first-child { color: var(--text); font-weight: 500; }
+  tbody td.td-num { text-align: right; font-family: 'DM Mono', monospace; font-size: 0.82rem; color: var(--text2); }
+  tbody td.td-avg { text-align: right; font-family: 'DM Mono', monospace; font-size: 0.85rem; font-weight: 500; color: var(--text); }
+  .cell-m { color: var(--morning); }
+  .cell-e { color: var(--evening); }
+  .dash-val { color: var(--border); }
+  .tag-m { display:inline-flex; align-items:center; gap:3px; background:var(--morning-bg); color:var(--morning); border-radius:5px; padding:1px 6px; font-size:0.6rem; font-weight:600; }
+  .tag-e { display:inline-flex; align-items:center; gap:3px; background:var(--evening-bg); color:var(--evening); border-radius:5px; padding:1px 6px; font-size:0.6rem; font-weight:600; }
+  .btn-del { background:none; border:none; color:var(--border); cursor:pointer; font-size:0.82rem; padding:3px 6px; border-radius:5px; transition:color 0.15s,background 0.15s; }
+  .btn-del:hover { color:var(--danger); background:var(--danger-bg); }
+  .del-cell { display: flex; gap: 3px; justify-content: flex-end; }
+  .empty-state { text-align:center; color:var(--muted); font-size:0.77rem; padding:2.5rem; }
+
+  /* ── LOADING OVERLAY ── */
+  .loading-overlay {
+    position: fixed; inset: 0; background: rgba(244,246,240,0.85);
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    z-index: 200; gap: 1rem;
+  }
+  .loading-overlay.hidden { display: none; }
+  .spinner {
+    width: 36px; height: 36px; border: 3px solid var(--border);
+    border-top-color: var(--accent); border-radius: 50%;
+    animation: spin 0.7s linear infinite;
+  }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  .loading-text { font-size: 0.78rem; color: var(--muted); font-weight: 500; letter-spacing: 0.05em; }
+
+  /* ── TOAST ── */
+  .toast {
+    position:fixed; bottom:2rem; left:50%;
+    transform:translateX(-50%) translateY(130%);
+    background:var(--accent); color:#fff;
+    padding:0.58rem 1.4rem; border-radius:999px;
+    font-size:0.74rem; font-weight:600; letter-spacing:0.04em;
+    box-shadow:0 4px 18px rgba(90,138,60,0.35);
+    transition:transform 0.3s cubic-bezier(0.34,1.56,0.64,1);
+    z-index:100; white-space:nowrap;
+  }
+  .toast.show { transform:translateX(-50%) translateY(0); }
+</style>
+</head>
+<body>
+
+<!-- Loading -->
+<div class="loading-overlay" id="loading-overlay">
+  <div class="spinner"></div>
+  <div class="loading-text">Conectando ao banco de dados…</div>
+</div>
+
+<header>
+  <div class="header-inner">
+    <div>
+      <h1>Ba<em>lanço</em></h1>
+      <p>Controle de peso · manhã &amp; noite <span class="sync-dot" id="sync-dot"></span></p>
+    </div>
+    <div class="user-tabs">
+      <button class="user-tab active" id="tab-a" onclick="switchUser('a')">
+        👤 <input class="user-name-input" id="name-a" value="Usuário 1" maxlength="14"
+          onclick="event.stopPropagation()" onchange="saveName('a',this.value)" onblur="saveName('a',this.value)">
+      </button>
+      <button class="user-tab" id="tab-b" onclick="switchUser('b')">
+        👤 <input class="user-name-input" id="name-b" value="Usuário 2" maxlength="14"
+          onclick="event.stopPropagation()" onchange="saveName('b',this.value)" onblur="saveName('b',this.value)">
+      </button>
+    </div>
+  </div>
+</header>
+
+<main>
+
+  <!-- INPUT -->
+  <div class="card">
+    <div class="card-header"><div class="card-label">Nova medição</div></div>
+    <div class="input-grid">
+      <div class="field">
+        <label>Data</label>
+        <input type="date" id="inp-date">
+      </div>
+      <div class="field">
+        <label>Horário</label>
+        <div class="period-selector">
+          <input type="radio" name="period" id="per-m" value="morning" class="period-opt" checked>
+          <label for="per-m" class="period-label"><span class="dot morning"></span>Manhã</label>
+          <input type="radio" name="period" id="per-e" value="evening" class="period-opt">
+          <label for="per-e" class="period-label"><span class="dot evening"></span>Noite</label>
+        </div>
+      </div>
+      <div class="field">
+        <label>Peso (kg)</label>
+        <input type="number" id="inp-weight" step="0.01" min="20" max="300" placeholder="0.0">
+      </div>
+      <button class="btn-add" id="btn-add" onclick="addEntry()">Registrar</button>
+    </div>
+  </div>
+
+  <!-- STATS -->
+  <div class="stats-row">
+    <div class="stat-box">
+      <div class="stat-title">Média hoje</div>
+      <div class="stat-value" id="stat-today">—</div>
+      <div class="stat-delta" id="delta-day">&nbsp;</div>
+    </div>
+    <div class="stat-box">
+      <div class="stat-title">Média da semana</div>
+      <div class="stat-value" id="stat-week">—</div>
+      <div class="stat-delta" id="delta-week">&nbsp;</div>
+    </div>
+    <div class="stat-box">
+      <div class="stat-title">Mínimo · Máximo</div>
+      <div class="stat-value" id="stat-range" style="font-size:1.3rem;padding-top:0.15rem">—</div>
+      <div class="stat-delta" id="stat-total-days">&nbsp;</div>
+    </div>
+  </div>
+
+  <!-- WEEK -->
+  <div class="card">
+    <div class="card-header">
+      <div class="card-label" id="week-label">Esta semana</div>
+      <div class="toggle-group">
+        <button class="toggle-btn" onclick="shiftWeek(-1)">‹ Anterior</button>
+        <button class="toggle-btn active" id="week-today-btn" onclick="goWeekToday()">Hoje</button>
+        <button class="toggle-btn" id="week-next-btn" onclick="shiftWeek(1)">Próxima ›</button>
+      </div>
+    </div>
+    <div class="week-grid" id="week-grid"></div>
+  </div>
+
+  <!-- CHART -->
+  <div class="card">
+    <div class="card-header">
+      <div class="card-label" id="chart-label">Evolução — desde o início</div>
+      <div class="toggle-group">
+        <button class="toggle-btn active" id="chart-daily-btn" onclick="setChartMode('daily')">Diário</button>
+        <button class="toggle-btn" id="chart-weekly-btn" onclick="setChartMode('weekly')">Semanal</button>
+      </div>
+    </div>
+    <div class="chart-wrap">
+      <canvas id="chart" height="240"></canvas>
+    </div>
+  </div>
+
+  <!-- HISTORY -->
+  <div class="card">
+    <div class="card-label">Histórico completo</div>
+    <div class="history-scroll">
+      <table>
+        <thead>
+          <tr>
+            <th>Data</th>
+            <th class="th-num"><span class="tag-m">☀ Manhã</span></th>
+            <th class="th-num"><span class="tag-e">☽ Noite</span></th>
+            <th class="th-num">Média</th>
+            <th></th>
+          </tr>
+        </thead>
+        <tbody id="history-body"></tbody>
+      </table>
+    </div>
+  </div>
+
+</main>
+
+<div class="toast" id="toast"></div>
+
+<!-- Firebase SDK -->
+<script type="module">
+import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js";
+import { getDatabase, ref, set, remove, onValue } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-database.js";
+
+// ── FIREBASE CONFIG ───────────────────────────────────────────
+const firebaseConfig = {
+  apiKey:            "AIzaSyD4F0UuXf_rK_S8k2W6awzqJ031YYAnINE",
+  authDomain:        "balanco-peso.firebaseapp.com",
+  databaseURL:       "https://balanco-peso-default-rtdb.firebaseio.com",
+  projectId:         "balanco-peso",
+  storageBucket:     "balanco-peso.firebasestorage.app",
+  messagingSenderId: "694543102816",
+  appId:             "1:694543102816:web:ca6ccb3b3402764883e405"
+};
+
+const app = initializeApp(firebaseConfig);
+const db  = getDatabase(app);
+
+// ── STATE ─────────────────────────────────────────────────────
+let currentUser = 'a';
+let chartMode   = 'daily';
+let weekOffset  = 0;
+let cachedEntries = { a: [], b: [] };
+let cachedNames   = { a: 'Usuário 1', b: 'Usuário 2' };
+
+// ── SYNC STATUS ───────────────────────────────────────────────
+function setSyncStatus(status) {
+  const dot = document.getElementById('sync-dot');
+  dot.className = 'sync-dot ' + status;
+}
+
+// ── FIREBASE LISTENERS ────────────────────────────────────────
+function initFirebase() {
+  setSyncStatus('syncing');
+
+  // Listen to entries for both users
+  ['a','b'].forEach(u => {
+    onValue(ref(db, `entries/${u}`), snapshot => {
+      const data = snapshot.val() || {};
+      // Convert Firebase object to array
+      cachedEntries[u] = Object.values(data);
+      if (u === currentUser) render();
+      setSyncStatus('synced');
+      document.getElementById('loading-overlay').classList.add('hidden');
+    }, err => {
+      console.error(err);
+      setSyncStatus('error');
+      showToast('Erro de conexão com Firebase');
+      document.getElementById('loading-overlay').classList.add('hidden');
+    });
+  });
+
+  // Listen to names
+  onValue(ref(db, 'names'), snapshot => {
+    const data = snapshot.val() || {};
+    cachedNames = { a: data.a || 'Usuário 1', b: data.b || 'Usuário 2' };
+    document.getElementById('name-a').value = cachedNames.a;
+    document.getElementById('name-b').value = cachedNames.b;
+  });
+}
+
+// ── SAVE / DELETE ─────────────────────────────────────────────
+// Key format: date_period (e.g. "2024-05-10_morning")
+function entryKey(date, period) { return `${date}_${period}`; }
+
+async function saveEntry(u, date, period, weight) {
+  setSyncStatus('syncing');
+  const key = entryKey(date, period);
+  await set(ref(db, `entries/${u}/${key}`), { date, period, weight });
+  setSyncStatus('synced');
+}
+
+async function deleteEntry(u, date, period) {
+  setSyncStatus('syncing');
+  const key = entryKey(date, period);
+  await remove(ref(db, `entries/${u}/${key}`));
+  setSyncStatus('synced');
+}
+
+async function saveNameToDb(u, name) {
+  await set(ref(db, `names/${u}`), name);
+}
+
+// ── SWITCH USER ───────────────────────────────────────────────
+window.switchUser = function(u) {
+  currentUser = u;
+  weekOffset  = 0;
+  document.body.className = u === 'b' ? 'user-b' : '';
+  document.getElementById('tab-a').classList.toggle('active', u === 'a');
+  document.getElementById('tab-b').classList.toggle('active', u === 'b');
+  render();
+};
+
+// ── CHART MODE ────────────────────────────────────────────────
+window.setChartMode = function(mode) {
+  chartMode = mode;
+  document.getElementById('chart-daily-btn').classList.toggle('active',  mode === 'daily');
+  document.getElementById('chart-weekly-btn').classList.toggle('active', mode === 'weekly');
+  document.getElementById('chart-label').textContent =
+    mode === 'daily' ? 'Evolução — desde o início' : 'Evolução semanal — desde o início';
+  renderChart(cachedEntries[currentUser]);
+};
+
+// ── WEEK NAV ──────────────────────────────────────────────────
+window.shiftWeek = function(delta) {
+  weekOffset += delta;
+  if (weekOffset > 0) weekOffset = 0;
+  updateWeekNavBtns();
+  renderWeek(cachedEntries[currentUser]);
+};
+window.goWeekToday = function() {
+  weekOffset = 0;
+  updateWeekNavBtns();
+  renderWeek(cachedEntries[currentUser]);
+};
+function updateWeekNavBtns() {
+  document.getElementById('week-today-btn').classList.toggle('active', weekOffset === 0);
+  document.getElementById('week-next-btn').disabled = weekOffset >= 0;
+  document.getElementById('week-next-btn').style.opacity = weekOffset >= 0 ? '0.35' : '1';
+}
+
+// ── UTILS ─────────────────────────────────────────────────────
+function fmt(v)     { return v != null ? v.toFixed(2) : '—'; }
+function fmtDate(d) { const [y,m,d2]=d.split('-'); return `${d2}/${m}/${y}`; }
+function fmtShort(d){ const [,m,d2]=d.split('-'); return `${d2}/${m}`; }
+
+function weekStart(ds) {
+  const d = new Date(ds+'T12:00:00'), day = d.getDay();
+  d.setDate(d.getDate() + (day === 0 ? -6 : 1 - day));
+  return d.toISOString().split('T')[0];
+}
+function addDays(ds, n) { const d=new Date(ds+'T12:00:00'); d.setDate(d.getDate()+n); return d.toISOString().split('T')[0]; }
+function todayStr()     { return new Date().toISOString().split('T')[0]; }
+
+function dayAvg(entries, date) {
+  const v = entries.filter(e=>e.date===date).map(e=>e.weight).filter(v=>v!=null);
+  return v.length ? v.reduce((a,b)=>a+b,0)/v.length : null;
+}
+function dayVal(entries, date, period) {
+  const e = entries.find(e=>e.date===date&&e.period===period);
+  return e ? e.weight : null;
+}
+function weekAvg(entries, ws) {
+  const v=[];
+  for(let i=0;i<7;i++){const a=dayAvg(entries,addDays(ws,i));if(a!=null)v.push(a);}
+  return v.length ? v.reduce((a,b)=>a+b,0)/v.length : null;
+}
+function deltaArrow(val) {
+  if(val==null||val===0) return `<span class="delta-none">= sem variação</span>`;
+  if(val>0)  return `<span class="delta-up">▲ +${fmt(val)} kg</span>`;
+  return `<span class="delta-down">▼ ${fmt(val)} kg</span>`;
+}
+function cssVar(name) { return getComputedStyle(document.body).getPropertyValue(name).trim(); }
+
+// ── ADD / REMOVE ──────────────────────────────────────────────
+window.addEntry = async function() {
+  const date   = document.getElementById('inp-date').value;
+  const weight = parseFloat(document.getElementById('inp-weight').value);
+  const period = document.querySelector('input[name="period"]:checked').value;
+  if (!date)        { showToast('Selecione uma data'); return; }
+  if (isNaN(weight)){ showToast('Informe o peso');    return; }
+  const btn = document.getElementById('btn-add');
+  btn.disabled = true;
+  await saveEntry(currentUser, date, period, weight);
+  document.getElementById('inp-weight').value = '';
+  btn.disabled = false;
+  showToast('Medição registrada ✓');
+};
+
+window.removeEntry = async function(date, period) {
+  await deleteEntry(currentUser, date, period);
+  showToast('Medição removida');
+};
+
+window.saveName = function(u, v) {
+  const name = v || (u==='a'?'Usuário 1':'Usuário 2');
+  saveNameToDb(u, name);
+};
+
+// ── RENDER ────────────────────────────────────────────────────
+function render() {
+  const entries = cachedEntries[currentUser];
+  renderStats(entries);
+  renderWeek(entries);
+  renderChart(entries);
+  renderHistory(entries);
+  updateWeekNavBtns();
+}
+
+function renderStats(entries) {
+  const today = todayStr();
+  const ta = dayAvg(entries, today);
+  document.getElementById('stat-today').innerHTML =
+    ta!=null ? `${fmt(ta)}<span class="stat-unit"> kg</span>` : '—';
+  const ya = dayAvg(entries, addDays(today,-1));
+  const dd = (ta!=null&&ya!=null) ? ta-ya : null;
+  document.getElementById('delta-day').innerHTML =
+    dd!=null ? `vs ontem: ${deltaArrow(dd)}` : `<span class="delta-none">vs ontem: —</span>`;
+
+  const ws = weekStart(today);
+  const wa = weekAvg(entries, ws);
+  const pwa = weekAvg(entries, weekStart(addDays(ws,-1)));
+  document.getElementById('stat-week').innerHTML =
+    wa!=null ? `${fmt(wa)}<span class="stat-unit"> kg</span>` : '—';
+  const wd = (wa!=null&&pwa!=null) ? wa-pwa : null;
+  document.getElementById('delta-week').innerHTML =
+    wd!=null ? `vs semana ant.: ${deltaArrow(wd)}` : `<span class="delta-none">vs semana ant.: —</span>`;
+
+  const all = entries.map(e=>e.weight);
+  if (all.length) {
+    document.getElementById('stat-range').innerHTML =
+      `${fmt(Math.min(...all))}<span class="stat-unit"> kg</span> · ${fmt(Math.max(...all))}<span class="stat-unit"> kg</span>`;
+    document.getElementById('stat-total-days').innerHTML =
+      `<span class="delta-none">${[...new Set(entries.map(e=>e.date))].length} dias registrados</span>`;
+  } else {
+    document.getElementById('stat-range').textContent = '—';
+    document.getElementById('stat-total-days').innerHTML = `<span class="delta-none">sem dados ainda</span>`;
+  }
+}
+
+function renderWeek(entries) {
+  const today = todayStr();
+  const baseWs = weekStart(today);
+  const ws = addDays(baseWs, weekOffset * 7);
+  const days = ['Seg','Ter','Qua','Qui','Sex','Sáb','Dom'];
+  const wsEnd = addDays(ws, 6);
+  document.getElementById('week-label').textContent = weekOffset === 0
+    ? 'Esta semana'
+    : `Semana de ${fmtShort(ws)} a ${fmtShort(wsEnd)}`;
+  const grid = document.getElementById('week-grid');
+  grid.innerHTML = '';
+  for (let i=0;i<7;i++) {
+    const d = addDays(ws,i), avg=dayAvg(entries,d);
+    const mv=dayVal(entries,d,'morning'), ev=dayVal(entries,d,'evening');
+    const div = document.createElement('div');
+    div.className = 'week-day' + (d===today?' today':'');
+    let indiv='';
+    if(mv!=null||ev!=null){
+      indiv='<div class="wd-indiv">';
+      if(mv!=null) indiv+=`<span class="wd-m">☀ ${fmt(mv)}</span>`;
+      if(ev!=null) indiv+=`<span class="wd-e">☽ ${fmt(ev)}</span>`;
+      indiv+='</div>';
+    }
+    div.innerHTML=`
+      <div class="wd-name">${days[i]}</div>
+      <div class="wd-avg ${avg==null?'empty':''}">${avg!=null?fmt(avg):'·'}</div>
+      ${avg!=null?'<div class="wd-sub">kg</div>':''}
+      ${indiv}`;
+    grid.appendChild(div);
+  }
+}
+
+function renderHistory(entries) {
+  const tbody = document.getElementById('history-body');
+  if (!entries.length) {
+    tbody.innerHTML=`<tr><td colspan="5" class="empty-state">Nenhuma medição registrada ainda.</td></tr>`;
+    return;
+  }
+  const dates=[...new Set(entries.map(e=>e.date))].sort((a,b)=>b.localeCompare(a));
+  tbody.innerHTML=dates.map(date=>{
+    const mv=dayVal(entries,date,'morning'), ev=dayVal(entries,date,'evening');
+    const avg=dayAvg(entries,date);
+    const mCell=mv!=null?`<span class="cell-m">${fmt(mv)}</span> <span style="font-size:0.65rem;color:var(--muted)">kg</span>`:`<span class="dash-val">—</span>`;
+    const eCell=ev!=null?`<span class="cell-e">${fmt(ev)}</span> <span style="font-size:0.65rem;color:var(--muted)">kg</span>`:`<span class="dash-val">—</span>`;
+    const mDel=mv!=null?`<button class="btn-del" onclick="removeEntry('${date}','morning')" title="Remover manhã">☀✕</button>`:'';
+    const eDel=ev!=null?`<button class="btn-del" onclick="removeEntry('${date}','evening')" title="Remover noite">☽✕</button>`:'';
+    return`<tr>
+      <td>${fmtDate(date)}</td>
+      <td class="td-num">${mCell}</td>
+      <td class="td-num">${eCell}</td>
+      <td class="td-avg">${avg!=null?fmt(avg):'—'} <span class="stat-unit">kg</span></td>
+      <td><div class="del-cell">${mDel}${eDel}</div></td>
+    </tr>`;
+  }).join('');
+}
+
+// ── CHART ─────────────────────────────────────────────────────
+function setupCanvas(canvas,H){
+  const dpr=window.devicePixelRatio||1,W=canvas.offsetWidth;
+  canvas.width=W*dpr; canvas.height=H*dpr;
+  const ctx=canvas.getContext('2d');
+  ctx.scale(dpr,dpr); ctx.fillStyle='#ffffff'; ctx.fillRect(0,0,W,H);
+  return{ctx,W,H};
+}
+function drawGrid(ctx,minV,maxV,PAD,W,H,xLabels,xPosFn,step){
+  const cH=H-PAD.top-PAD.bottom;
+  const yPos=v=>PAD.top+(1-(v-minV)/(maxV-minV))*cH;
+  for(let g=0;g<=4;g++){
+    const v=minV+g*(maxV-minV)/4,y=yPos(v);
+    ctx.strokeStyle='#eef1e8'; ctx.lineWidth=1; ctx.setLineDash([]);
+    ctx.beginPath(); ctx.moveTo(PAD.left,y); ctx.lineTo(W-PAD.right,y); ctx.stroke();
+    ctx.fillStyle='#8a9880'; ctx.font='10px Inter,sans-serif'; ctx.textAlign='right';
+    ctx.fillText(v.toFixed(1),PAD.left-7,y+4);
+  }
+  ctx.fillStyle='#8a9880'; ctx.font='9px Inter,sans-serif'; ctx.textAlign='center';
+  xLabels.forEach((l,i)=>{if(i%step===0||i===xLabels.length-1)ctx.fillText(l,xPosFn(i),H-PAD.bottom+16);});
+  return yPos;
+}
+function drawAreaFill(ctx,data,xPosFn,yPos,PAD,H,colorRgb){
+  const pts=data.map((v,i)=>v!=null?{x:xPosFn(i),y:yPos(v)}:null).filter(Boolean);
+  if(pts.length<2)return;
+  ctx.beginPath(); ctx.moveTo(pts[0].x,PAD.top+(H-PAD.top-PAD.bottom));
+  pts.forEach(p=>ctx.lineTo(p.x,p.y));
+  ctx.lineTo(pts[pts.length-1].x,PAD.top+(H-PAD.top-PAD.bottom)); ctx.closePath();
+  const gr=ctx.createLinearGradient(0,PAD.top,0,PAD.top+(H-PAD.top-PAD.bottom));
+  gr.addColorStop(0,`rgba(${colorRgb},0.18)`); gr.addColorStop(1,`rgba(${colorRgb},0.01)`);
+  ctx.fillStyle=gr; ctx.fill();
+}
+function drawLine(ctx,data,xPosFn,yPos,color,dash=[],width=2){
+  ctx.strokeStyle=color; ctx.lineWidth=width; ctx.setLineDash(dash);
+  ctx.beginPath(); let s=false;
+  data.forEach((v,i)=>{if(v==null){s=false;return;} s?ctx.lineTo(xPosFn(i),yPos(v)):(ctx.moveTo(xPosFn(i),yPos(v)),s=true);});
+  ctx.stroke(); ctx.setLineDash([]);
+}
+function drawDots(ctx,data,xPosFn,yPos,color,r=3){
+  data.forEach((v,i)=>{
+    if(v==null)return;
+    ctx.beginPath(); ctx.arc(xPosFn(i),yPos(v),r,0,Math.PI*2);
+    ctx.fillStyle=color; ctx.fill(); ctx.strokeStyle='#fff'; ctx.lineWidth=1.2; ctx.stroke();
+  });
+}
+function drawLegend(ctx,items,PAD){
+  items.forEach(({color,label},idx)=>{
+    const lx=PAD.left+idx*90;
+    ctx.beginPath(); ctx.arc(lx+5,14,4,0,Math.PI*2); ctx.fillStyle=color; ctx.fill();
+    ctx.fillStyle='#6b7a62'; ctx.font='10px Inter,sans-serif'; ctx.textAlign='left';
+    ctx.fillText(label,lx+13,18);
+  });
+}
+function noData(ctx,W,H){
+  ctx.fillStyle='#8a9880'; ctx.font='13px Inter,sans-serif'; ctx.textAlign='center';
+  ctx.fillText('Sem dados para exibir',W/2,H/2);
+}
+
+function renderChart(entries){
+  if(chartMode==='daily') renderChartDaily(entries);
+  else renderChartWeekly(entries);
+}
+
+function renderChartDaily(entries){
+  const canvas=document.getElementById('chart');
+  const H=240; const{ctx,W}=setupCanvas(canvas,H);
+  if(!entries.length){noData(ctx,W,H);return;}
+  const allDates=[...new Set(entries.map(e=>e.date))].sort();
+  const labels=[],mData=[],eData=[],avgData=[];
+  let d=allDates[0];
+  const last=allDates[allDates.length-1];
+  while(d<=last){
+    labels.push(fmtShort(d));
+    mData.push(dayVal(entries,d,'morning'));
+    eData.push(dayVal(entries,d,'evening'));
+    avgData.push(dayAvg(entries,d));
+    d=addDays(d,1);
+  }
+  const allVals=[...mData,...eData,...avgData].filter(v=>v!=null);
+  if(!allVals.length){noData(ctx,W,H);return;}
+  const minV=Math.min(...allVals)-0.8,maxV=Math.max(...allVals)+0.8;
+  const PAD={top:28,right:20,bottom:36,left:52};
+  const N=labels.length,cW=W-PAD.left-PAD.right;
+  const xPos=i=>PAD.left+(N>1?i/(N-1):0.5)*cW;
+  const step=Math.max(1,Math.ceil(N/10));
+  const yPos=drawGrid(ctx,minV,maxV,PAD,W,H,labels,xPos,step);
+  drawAreaFill(ctx,avgData,xPos,yPos,PAD,H,cssVar('--chart-area'));
+  drawLine(ctx,mData,xPos,yPos,cssVar('--chart-m'),[4,3],1.2);
+  drawLine(ctx,eData,xPos,yPos,cssVar('--chart-e'),[4,3],1.2);
+  drawLine(ctx,avgData,xPos,yPos,cssVar('--chart-avg'),[],2.5);
+  drawDots(ctx,mData,xPos,yPos,cssVar('--chart-m'),2.5);
+  drawDots(ctx,eData,xPos,yPos,cssVar('--chart-e'),2.5);
+  drawDots(ctx,avgData,xPos,yPos,cssVar('--chart-avg'),4);
+  drawLegend(ctx,[{color:cssVar('--chart-m'),label:'Manhã'},{color:cssVar('--chart-e'),label:'Noite'},{color:cssVar('--chart-avg'),label:'Média'}],PAD);
+}
+
+function renderChartWeekly(entries){
+  const canvas=document.getElementById('chart');
+  const H=240; const{ctx,W}=setupCanvas(canvas,H);
+  if(!entries.length){noData(ctx,W,H);return;}
+  const allDates=[...new Set(entries.map(e=>e.date))].sort();
+  const firstWs=weekStart(allDates[0]),currentWs=weekStart(todayStr());
+  const labels=[],avgData=[],minData=[],maxData=[];
+  let ws=firstWs;
+  while(ws<=currentWs){
+    labels.push(fmtShort(ws));
+    const vals=[];
+    for(let i=0;i<7;i++) entries.filter(e=>e.date===addDays(ws,i)).forEach(e=>vals.push(e.weight));
+    if(vals.length){avgData.push(vals.reduce((a,b)=>a+b,0)/vals.length);minData.push(Math.min(...vals));maxData.push(Math.max(...vals));}
+    else{avgData.push(null);minData.push(null);maxData.push(null);}
+    ws=addDays(ws,7);
+  }
+  const allVals=[...avgData,...minData,...maxData].filter(v=>v!=null);
+  if(!allVals.length){noData(ctx,W,H);return;}
+  const minV=Math.min(...allVals)-0.8,maxV=Math.max(...allVals)+0.8;
+  const PAD={top:28,right:20,bottom:36,left:52};
+  const N=labels.length,cW=W-PAD.left-PAD.right;
+  const xPos=i=>PAD.left+(N>1?i/(N-1):0.5)*cW;
+  const step=Math.max(1,Math.ceil(N/10));
+  const yPos=drawGrid(ctx,minV,maxV,PAD,W,H,labels,xPos,step);
+  const minPts=minData.map((v,i)=>v!=null?{x:xPos(i),y:yPos(v)}:null).filter(Boolean);
+  const maxPts=maxData.map((v,i)=>v!=null?{x:xPos(i),y:yPos(v)}:null).filter(Boolean);
+  if(minPts.length>1&&maxPts.length>1){
+    ctx.beginPath();
+    maxPts.forEach((p,i)=>i===0?ctx.moveTo(p.x,p.y):ctx.lineTo(p.x,p.y));
+    [...minPts].reverse().forEach(p=>ctx.lineTo(p.x,p.y));
+    ctx.closePath(); ctx.fillStyle=`rgba(${cssVar('--chart-area')},0.08)`; ctx.fill();
+  }
+  drawLine(ctx,minData,xPos,yPos,cssVar('--chart-m'),[4,3],1.2);
+  drawLine(ctx,maxData,xPos,yPos,cssVar('--chart-e'),[4,3],1.2);
+  drawAreaFill(ctx,avgData,xPos,yPos,PAD,H,cssVar('--chart-area'));
+  drawLine(ctx,avgData,xPos,yPos,cssVar('--chart-avg'),[],2.5);
+  drawDots(ctx,minData,xPos,yPos,cssVar('--chart-m'),2.5);
+  drawDots(ctx,maxData,xPos,yPos,cssVar('--chart-e'),2.5);
+  drawDots(ctx,avgData,xPos,yPos,cssVar('--chart-avg'),4);
+  drawLegend(ctx,[{color:cssVar('--chart-m'),label:'Mín semana'},{color:cssVar('--chart-e'),label:'Máx semana'},{color:cssVar('--chart-avg'),label:'Média semanal'}],PAD);
+}
+
+// ── TOAST ─────────────────────────────────────────────────────
+window.showToast = function(msg){
+  const t=document.getElementById('toast');
+  t.textContent=msg; t.classList.add('show');
+  setTimeout(()=>t.classList.remove('show'),2200);
+};
+
+// ── INIT ──────────────────────────────────────────────────────
+document.getElementById('inp-date').value = todayStr();
+window.addEventListener('resize',()=>renderChart(cachedEntries[currentUser]));
+initFirebase();
+</script>
+</body>
+</html>
